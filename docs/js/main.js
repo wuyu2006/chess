@@ -1514,11 +1514,11 @@ async function init() {
     state.config = config;
   } catch (error) {
     state.config = FALLBACK_CONFIG;
-    toast(`读取配置失败：${error.message}。已使用备用设置。`, 'error', 6200);
+    // Static hosting has no /api/config, so this is expected. Stay quiet.
+    console.info('config: 使用内置设置', error?.message || error);
   }
   initProviderSelectors();
   applyLevel(prefs.level ?? 5);
-  warmUpStockfish();
   updateMatchLabels();
 
   try {
@@ -1535,6 +1535,9 @@ async function init() {
     updateSetupInfo();
     updateTurnUI();
     setTimeout(() => el.loadingScreen?.classList.add('hidden'), 520);
+    // Warm the engine only after the board is on screen, so the first paint
+    // never competes with a 1.6 MB download.
+    setTimeout(() => warmUpStockfish(), 1800);
     setTimeout(() => {
       if (state.ready && !state.started) el.liveText && (el.liveText.textContent = '等待开局');
     }, 850);
