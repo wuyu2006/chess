@@ -15,7 +15,9 @@ import {
   providerDisplayName,
   requestAIMove,
   setApiKey,
-} from './ai.js?v=9';
+} from './ai.js?v=10';
+import { LEVELS, clampLevel, levelInfo, warmUpStockfish } from './engine-sf.js?v=10';
+import { ReviewStudio } from './review.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +29,7 @@ const OFFLINE_PROVIDER = {
   models: ['gambit-local'],
   supportsThinking: false,
   hasServerKey: true,
-  note: '极小化极大搜索 · 无需网络',
+  note: 'Stockfish 10 · 10 级难度 · 无需网络',
 };
 
 const MATERIAL_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -148,10 +150,22 @@ const state = {
   pendingPromotion: null,
   thinkingTimer: null,
   thinkingIndex: 0,
+  level: 5,
   loadError: '',
 };
 
 let prefs = loadPrefs();
+
+const reviewStudio = new ReviewStudio({ onToast: (message) => toast(message, 'info', 3000) });
+
+function openReview() {
+  const history = state.history.length ? state.history : state.game.history({ verbose: true });
+  if (!history.length) {
+    toast('还没有可复盘的棋谱', 'info', 2600);
+    return;
+  }
+  reviewStudio.open({ startFen: new Chess().fen(), history });
+}
 
 /* --------------------------------------------------------------------------
    Small utilities
@@ -188,12 +202,36 @@ function savePrefs() {
     model: state.model,
     thinking: state.thinking,
     side: state.playerColor,
+    level: state.level,
   };
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // Storage can be unavailable in privacy modes.
   }
+}
+
+function applyLevel(next, { silent = true } = {}) {
+  const level = clampLevel(next);
+  state.level = level;
+  const info = levelInfo(level);
+  document.querySelectorAll('.level-track').forEach((track) => {
+    track.querySelectorAll('button').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.level) <= level);
+      btn.setAttribute('aria-pressed', Number(btn.dataset.level) === level ? 'true' : 'false');
+    });
+  });
+  const pill = $('levelPill');
+  if (pill) pill.textContent = `Lv.${level} ${info.name}`;
+  const badge = $('levelBadge');
+  if (badge) badge.textContent = `Lv.${level} ${info.name}`;
+  const name = $('setupLevelName');
+  if (name) name.textContent = info.name;
+  const tag = $('setupLevelTag');
+  if (tag) tag.textContent = `${info.tag} · 搜索 ${info.depth} 层`;
+  if (!silent) toast(`引擎难度已切到 Lv.${level} ${info.name}`, 'info', 2600);
+  savePrefs();
+  return info;
 }
 
 function readStorage(key, fallback = '') {
@@ -999,7 +1037,7 @@ async function aiTurn() {
       model: state.model,
       thinking: state.thinking,
       baseUrl: getBaseUrl(state.provider),
-      localOptions: { timeLimit: 1250, maxDepth: 3 },
+      localOptions: { level: state.level },
     });
 
     if (session !== state.session || !state.started || state.gameOver) return;
@@ -1346,6 +1384,15 @@ function bindEvents() {
     toast('已切换到内置离线引擎。', 'success');
   });
 
+  document.querySelectorAll('.level-track').forEach((track) => {
+    track.addEventListener('click', (event) => {
+      const btn = event.target.closest('button[data-level]');
+      if (!btn) return;
+      applyLevel(Number(btn.dataset.level), { silent: false });
+      state.audio?.click?.();
+    });
+  });
+
   el.startBtn?.addEventListener('click', startGame);
   el.newGameBtn?.addEventListener('click', newGame);
   el.undoBtn?.addEventListener('click', undoMove);
@@ -1357,6 +1404,11 @@ function bindEvents() {
     setMobileFeed(!el.rightPanel?.classList.contains('mobile-open'));
   });
   el.resignBtn?.addEventListener('click', resignGame);
+  el.reviewBtn?.addEventListener('click', () => {
+    closeModal('gameOverModal');
+    openReview();
+  });
+  el.reviewTopBtn?.addEventListener('click', openReview);
   el.backToSetupBtn?.addEventListener('click', backToSetup);
   el.rematchBtn?.addEventListener('click', () => {
     closeModal('gameOverModal');
@@ -1465,6 +1517,8 @@ async function init() {
     toast(`读取配置失败：${error.message}。已使用备用设置。`, 'error', 6200);
   }
   initProviderSelectors();
+  applyLevel(prefs.level ?? 5);
+  warmUpStockfish();
   updateMatchLabels();
 
   try {
@@ -1507,6 +1561,7 @@ window.gambit = {
   },
   startGame,
   undoMove,
+  review: reviewStudio,
 };
 
 init();

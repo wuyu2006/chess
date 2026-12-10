@@ -349,6 +349,15 @@ export class ChessScene {
     this.tableGlow.position.set(0, 1.4, 0);
     this.scene.add(this.tableGlow);
 
+    // A single permanent light for capture flashes.
+    // Adding or removing a light at runtime changes the light count and forces
+    // Three.js to recompile every material in the scene — that is exactly the
+    // one-frame hitch the very first capture used to cause. One light, always
+    // present, intensity driven by the effect.
+    this.captureLight = new THREE.PointLight(0xffffff, 0, 8, 2);
+    this.captureLight.position.set(0, 1, 0);
+    this.scene.add(this.captureLight);
+
     this.boardGroup = new THREE.Group();
     this.boardGroup.name = 'board-group';
     this.scene.add(this.boardGroup);
@@ -361,6 +370,8 @@ export class ChessScene {
     this.highlightGroup.name = 'highlights';
     this.highlightGroup.renderOrder = 3;
     this.scene.add(this.highlightGroup);
+
+    this._ensureShardResources();
 
     this.boardPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BOARD_TOP);
     this.raycaster = new THREE.Raycaster();
@@ -528,6 +539,71 @@ export class ChessScene {
     }
   }
 
+  /**
+   * Compile every shader the capture effect needs before the first real
+   * capture happens. Without this the very first burst pays for program
+   * compilation and texture upload inside a single frame.
+   */
+  _prewarmEffects() {
+    if (this._prewarmed) return;
+    this._prewarmed = true;
+    try {
+      const hidden = new THREE.Vector3(0, -120, 0);
+      const group = new THREE.Group();
+
+      const ringGeo = new THREE.RingGeometry(0.18, 0.23, 72);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(hidden);
+      ring.renderOrder = 7;
+      group.add(ring);
+
+      this._flashGeometry = this._flashGeometry || new THREE.IcosahedronGeometry(0.22, 1);
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, toneMapped: false,
+      });
+      const flash = new THREE.Mesh(this._flashGeometry, flashMat);
+      flash.position.copy(hidden);
+      group.add(flash);
+
+      const pointGeo = new THREE.BufferGeometry();
+      pointGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3));
+      const pointMat = new THREE.PointsMaterial({
+        color: 0xffffff, size: 0.1, map: this.textures.glow, transparent: true,
+        opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+        sizeAttenuation: true, toneMapped: false,
+      });
+      const points = new THREE.Points(pointGeo, pointMat);
+      points.position.copy(hidden);
+      group.add(points);
+
+      for (const set of [this.shardMaterials.w, this.shardMaterials.b]) {
+        for (const material of set) {
+          const mesh = new THREE.Mesh(this.shardGeometries[0], material);
+          mesh.position.copy(hidden);
+          group.add(mesh);
+        }
+      }
+
+      this.scene.add(group);
+      this.renderer.compile(this.scene, this.camera);
+      this.renderer.render(this.scene, this.camera);
+      this.scene.remove(group);
+      ringGeo.dispose();
+      ringMat.dispose();
+      flashMat.dispose();
+      pointGeo.dispose();
+      pointMat.dispose();
+    } catch {
+      // Prewarming is an optimisation only; never block the game for it.
+    }
+  }
+
   async load(onProgress = () => {}) {
     onProgress(8, '正在打开模型');
     const loader = new GLTFLoader();
@@ -608,6 +684,7 @@ export class ChessScene {
     this.ready = true;
     onProgress(100, '准备就绪');
     this.setView('w', { instant: true });
+    this._prewarmEffects();
     this.onReady();
     return this;
   }
@@ -1499,14 +1576,16 @@ export class ChessScene {
       blending: THREE.AdditiveBlending,
       toneMapped: false,
     });
-    const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), flashMaterial);
+    this._flashGeometry = this._flashGeometry || new THREE.IcosahedronGeometry(0.22, 1);
+    const flash = new THREE.Mesh(this._flashGeometry, flashMaterial);
     flash.position.y = Math.max(0.4, height * 0.42);
     flash.renderOrder = 8;
     group.add(flash);
 
-    const light = new THREE.PointLight(ACCENT[color], 54, 8, 2);
-    light.position.y = Math.max(0.4, height * 0.35);
-    group.add(light);
+    const light = this.captureLight;
+    light.color.setHex(ACCENT[color]);
+    light.intensity = 54;
+    light.position.set(position.x, position.y + Math.max(0.4, height * 0.35), position.z);
 
     this._ringBurst(record.square, ACCENT[color], {
       maxScale: 5.0,
@@ -1546,8 +1625,8 @@ export class ChessScene {
       },
       dispose: () => {
         this.effectsGroup.remove(group);
-        flash.geometry.dispose();
         flashMaterial.dispose();
+        light.intensity = 0;
       },
     };
     this.effects.add(effect);

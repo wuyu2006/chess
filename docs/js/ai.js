@@ -6,10 +6,12 @@
 
 import { Chess } from '../vendor/chess.js';
 import { chooseLocalMove } from './engine.js';
+import { stockfish, clampLevel, levelInfo } from './engine-sf.js';
 
 const KEY_PREFIX = 'gambit.key.';
 
 export const FALLBACK_CONFIG = {
+  mode: 'static',
   defaultProvider: 'deepseek',
   defaultModel: 'deepseek-flash',
   providers: {
@@ -21,8 +23,34 @@ export const FALLBACK_CONFIG = {
       models: ['deepseek-flash', 'deepseek-v4-pro'],
       supportsThinking: true,
       recommended: true,
-      note: 'V4.1 Flash · 官方推荐',
+      note: '直连 api.deepseek.com · 需自备 Key',
       hasServerKey: false,
+      baseUrl: 'https://api.deepseek.com/v1',
+      direct: true,
+    },
+    openai: {
+      id: 'openai',
+      label: 'OpenAI',
+      short: 'OpenAI',
+      defaultModel: 'gpt-5-mini',
+      models: ['gpt-5-mini', 'gpt-5.2', 'o4-mini'],
+      supportsThinking: false,
+      note: '直连 api.openai.com · 需自备 Key',
+      hasServerKey: false,
+      baseUrl: 'https://api.openai.com/v1',
+      direct: true,
+    },
+    custom: {
+      id: 'custom',
+      label: '自定义（OpenAI 兼容）',
+      short: '自定义',
+      defaultModel: 'deepseek-chat',
+      models: ['deepseek-chat'],
+      supportsThinking: false,
+      note: '任意 OpenAI 兼容端点 · 在设置里填 Base URL',
+      hasServerKey: false,
+      baseUrl: '',
+      direct: true,
     },
   },
 };
@@ -90,11 +118,15 @@ export function setApiKey(providerId, value) {
   }
 }
 
+/** True when the page is served by server.mjs (has /api/*). */
+let serverMode = false;
+
 export async function loadServerConfig() {
   const response = await fetch('/api/config', { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`配置服务不可用（${response.status}）`);
   const config = await response.json();
   if (!config?.providers) throw new Error('配置格式无效。');
+  serverMode = true;
   return config;
 }
 
@@ -144,7 +176,42 @@ function getWorker() {
   }
 }
 
-export function localEngineMove(fen, options = {}) {
+/**
+ * Stockfish 10 (asm.js) drives the board now. The old hand-rolled search is
+ * kept only as an emergency fallback if the worker refuses to boot.
+ */
+export async function localEngineMove(fen, options = {}) {
+  const level = clampLevel(options.level ?? 5);
+  const started = performance.now();
+  try {
+    const result = await stockfish.search(fen, { level, depth: options.depth || 0 });
+    if (!result.bestmove) throw new Error('引擎没有给出着法');
+    const chess = new Chess(fen);
+    const from = result.bestmove.slice(0, 2);
+    const to = result.bestmove.slice(2, 4);
+    const promotion = result.bestmove.slice(4, 5) || undefined;
+    const applied = chess.move({ from, to, promotion });
+    if (!applied) throw new Error('引擎着法无法应用');
+    const top = result.lines?.[0];
+    return {
+      move: { san: applied.san, from: applied.from, to: applied.to, promotion: applied.promotion || null },
+      comment: describeSan(applied),
+      score: top?.cp ?? 0,
+      mate: top?.mate ?? null,
+      depth: top?.depth || 0,
+      nodes: 0,
+      elapsedMs: Math.round(performance.now() - started),
+      engine: 'stockfish',
+      level,
+      levelName: levelInfo(level).name,
+    };
+  } catch (error) {
+    if (options.strictEngine) throw error;
+    return legacyLocalMove(fen, options);
+  }
+}
+
+function legacyLocalMove(fen, options) {
   const instance = getWorker();
   if (!instance) {
     try {
@@ -168,6 +235,89 @@ export function localEngineMove(fen, options = {}) {
       reject(error);
     }
   });
+}
+
+function describeSan(move) {
+  if (move.san.includes('#')) return '将杀';
+  if (move.promotion) return '兵升变';
+  if (move.captured) {
+    const names = { p: '兵', n: '马', b: '象', r: '车', q: '后', k: '王' };
+    return `吃掉对方${names[move.captured] || '棋子'}`;
+  }
+  if (move.san.includes('+')) return '将军';
+  if (move.flags.includes('k') || move.flags.includes('q')) return '完成易位';
+  if (move.piece === 'p') return '推进兵形';
+  if (move.piece === 'n' || move.piece === 'b') return '出动子力';
+  return '改善局面';
+}
+
+/* --------------------------------------------------------------------------
+   Direct browser request (BYOK) — used on static hosting where no Node proxy
+   exists. This is what makes "cloud model" actually mean cloud model on
+   GitHub Pages instead of silently falling back to the local engine.
+   -------------------------------------------------------------------------- */
+
+const DIRECT_SYSTEM_PROMPT = [
+  '你是一位有自己棋风的国际象棋棋手，正在和对手下快棋。',
+  '按你自己的判断走棋：可以激进、可以稳健，但不要复述引擎评估，也不要每次都挑最“标准”的一步。',
+  '只能从给定的合法着法里选一手，不能编造。',
+  '只输出 JSON，格式：{"move":"Nf3","comment":"不超过18个字的中文短评"}。',
+].join('');
+
+async function requestDirect({ fen, lastMove, model, apiKey, baseUrl, thinking }) {
+  const endpoint = `${String(baseUrl || '').replace(/\/+$/, '')}/chat/completions`;
+  if (!endpoint.startsWith('http')) throw new Error('缺少可用的 Base URL');
+  const legalMoves = new Chess(fen).moves();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 26000);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.75,
+        max_tokens: 220,
+        messages: [
+          { role: 'system', content: DIRECT_SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: `FEN: ${fen}\n对手上一步: ${lastMove || '开局'}\n合法着法: ${legalMoves.join(' ')}\n请只返回 JSON。`,
+          },
+        ],
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data?.error?.message || `直连返回 ${response.status}`);
+    }
+    const text = data?.choices?.[0]?.message?.content || '';
+    const parsed = extractJson(text);
+    return { ...parsed, usage: data.usage || null, thinking: Boolean(thinking) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractJson(text) {
+  const raw = String(text || '');
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      return JSON.parse(raw.slice(start, end + 1));
+    } catch {
+      // Fall through to the regex pass.
+    }
+  }
+  const move = raw.match(/"?(?:move|best_move|bestMove|san|uci)"?\s*[:：]\s*"?([A-Za-z0-9+#=\-/]+)"?/);
+  const comment = raw.match(/"?(?:comment|reason|note)"?\s*[:：]\s*"([^"]{0,40})"/);
+  if (!move) throw new Error('模型没有返回可解析的着法');
+  return { move: move[1], comment: comment ? comment[1] : '' };
 }
 
 /* --------------------------------------------------------------------------
@@ -210,14 +360,16 @@ function withLocalFallback(fen, reason, started, localOptions) {
       comment: local.comment,
       usage: null,
       provider: 'offline',
-      providerLabel: '本地引擎',
-      model: 'gambit-local',
+      providerLabel: `Stockfish ${local.levelName || ''}`.trim(),
+      model: 'stockfish-10',
       thinking: false,
       elapsedMs: Math.round(performance.now() - started),
       fallback: true,
       fallbackReason: reason || '',
       localDepth: local.depth,
       localNodes: local.nodes,
+      engine: 'stockfish',
+      level: local.level,
     };
   });
 }
@@ -244,19 +396,26 @@ export async function requestAIMove({
       comment: local.comment,
       usage: null,
       provider: 'offline',
-      providerLabel: '本地引擎',
-      model: 'gambit-local',
+      providerLabel: `Stockfish ${local.levelName || ''}`.trim(),
+      model: 'stockfish-10',
       thinking: false,
       elapsedMs: Math.round(performance.now() - started),
       fallback: false,
       localDepth: local.depth,
       localNodes: local.nodes,
+      engine: 'stockfish',
+      level: local.level,
     };
   }
 
   const apiKey = getApiKey(provider);
+  const providerCfg = FALLBACK_CONFIG.providers[provider] || {};
+  const directBase = baseUrl || providerCfg.baseUrl || '';
   let reason = '';
+
+  // 1) Local Node proxy — only exists when the project runs through server.mjs
   try {
+    if (!serverMode) throw new Error('静态托管没有本地代理');
     const response = await fetch('/api/ai-move', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -294,11 +453,38 @@ export async function requestAIMove({
       fallback: false,
     };
   } catch (error) {
-    reason = error?.message || '模型请求失败。';
-    // Keep the player moving. The UI surfaces the fallback in a toast and in
-    // the game feed instead of interrupting play with a blocking error.
-    return withLocalFallback(fen, reason, started, localOptions);
+    reason = error?.message || '模型请求失败';
   }
+
+  // 2) Direct request from the browser with the visitor's own key
+  if (apiKey && directBase) {
+    try {
+      const data = await requestDirect({ fen, lastMove, model, apiKey, baseUrl: directBase, thinking });
+      const move = validateMove(fen, data);
+      if (!move) throw new Error('模型返回了非法着法');
+      return {
+        ...move,
+        comment: typeof data.comment === 'string' ? data.comment.slice(0, 90) : '',
+        usage: data.usage || null,
+        provider,
+        providerLabel: providerCfg.short || provider,
+        model,
+        thinking: Boolean(data.thinking),
+        elapsedMs: Math.round(performance.now() - started),
+        fallback: false,
+      };
+    } catch (error) {
+      const hint = /Failed to fetch|NetworkError|Load failed/i.test(error.message)
+        ? '浏览器直连被拒绝（该厂商不允许跨域）'
+        : error.message;
+      reason = `${reason ? `${reason} · ` : ''}${hint}`;
+    }
+  } else if (!reason) {
+    reason = apiKey ? '缺少可用的接口地址' : '还没有填该厂商的 API Key';
+  }
+
+  // 3) Local Stockfish keeps the game alive and says so in the UI
+  return withLocalFallback(fen, reason, started, localOptions);
 }
 
 export function formatUsage(result) {

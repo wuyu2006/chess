@@ -7,7 +7,7 @@
   <meta name="description" content="GAMBIT — 一座可以与大语言模型对弈的 3D 国际象棋棋盘。">
   <title>GAMBIT · Neural Chess</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=12">
   <script type="importmap">
     {
       "imports": {
@@ -45,6 +45,7 @@
             <path class="sound-wave" d="M15 9a4.2 4.2 0 0 1 0 6M17.8 6.6a8 8 0 0 1 0 10.8" stroke-linecap="round"/>
           </svg>
         </button>
+        <button class="icon-btn" id="reviewTopBtn" title="复盘与分析" aria-label="复盘"><span>▤</span></button>
         <button class="icon-btn" id="settingsBtn" title="API 与模型设置" aria-label="设置">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
@@ -89,6 +90,22 @@
             <button class="control-btn" id="flipBtn"><span class="control-icon">⇅</span>翻转视角</button>
             <button class="control-btn mobile-only" id="feedBtn" aria-controls="rightPanel" aria-expanded="false" aria-label="棋谱与 AI 评论" title="棋谱与 AI 评论"><span class="control-icon">▤</span>棋谱</button>
             <button class="control-btn danger" id="resignBtn"><span class="control-icon">⚑</span>认输</button>
+          </div>
+        </div>
+
+        <div class="panel-section level-section">
+          <div class="section-label"><span>引擎难度</span><b id="levelBadge">Lv.5 中级</b></div>
+          <div class="level-track compact" id="gameLevelTrack" role="group" aria-label="引擎难度">
+            <button type="button" data-level="1" class="active" aria-label="难度 1">1</button>
+            <button type="button" data-level="2" class="active" aria-label="难度 2">2</button>
+            <button type="button" data-level="3" class="active" aria-label="难度 3">3</button>
+            <button type="button" data-level="4" class="active" aria-label="难度 4">4</button>
+            <button type="button" data-level="5" class="active" aria-label="难度 5">5</button>
+            <button type="button" data-level="6" class="" aria-label="难度 6">6</button>
+            <button type="button" data-level="7" class="" aria-label="难度 7">7</button>
+            <button type="button" data-level="8" class="" aria-label="难度 8">8</button>
+            <button type="button" data-level="9" class="" aria-label="难度 9">9</button>
+            <button type="button" data-level="10" class="" aria-label="难度 10">10</button>
           </div>
         </div>
 
@@ -190,6 +207,21 @@
             <span class="model-status" id="modelStatus">已就绪</span>
           </div>
 
+          <div class="setup-step"><span class="step-num">03</span><span>引擎难度</span><span class="recommend-pill" id="levelPill">Lv.5 中级</span></div>
+          <div class="level-track" id="setupLevelTrack" role="group" aria-label="引擎难度">
+            <button type="button" data-level="1" class="active" aria-label="难度 1">1</button>
+            <button type="button" data-level="2" class="active" aria-label="难度 2">2</button>
+            <button type="button" data-level="3" class="active" aria-label="难度 3">3</button>
+            <button type="button" data-level="4" class="active" aria-label="难度 4">4</button>
+            <button type="button" data-level="5" class="active" aria-label="难度 5">5</button>
+            <button type="button" data-level="6" class="" aria-label="难度 6">6</button>
+            <button type="button" data-level="7" class="" aria-label="难度 7">7</button>
+            <button type="button" data-level="8" class="" aria-label="难度 8">8</button>
+            <button type="button" data-level="9" class="" aria-label="难度 9">9</button>
+            <button type="button" data-level="10" class="" aria-label="难度 10">10</button>
+          </div>
+          <div class="level-readout"><b id="setupLevelName">中级</b><span id="setupLevelTag">约 1750 Elo · 常规俱乐部水平</span></div>
+
           <label class="switch-row" id="thinkingRow">
             <span><b>深度思考</b><small>更强棋力，消耗更多 token</small></span>
             <input type="checkbox" id="setupThinking">
@@ -266,8 +298,111 @@
           <div><span>结果</span><b id="gameOverResult">—</b></div>
         </div>
         <div class="gameover-actions">
+          <button class="ghost-btn" id="reviewBtn" type="button">进入复盘</button>
           <button class="ghost-btn" id="backToSetupBtn" type="button">返回设置</button>
           <button class="primary-btn small" id="rematchBtn" type="button">再来一局</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ================= 复盘工作室 ================= -->
+    <div class="review-overlay" id="reviewOverlay" aria-hidden="true">
+      <div class="review-shell">
+        <header class="review-head">
+          <div class="review-brand">
+            <span class="eyebrow gold">POST GAME</span>
+            <h2>复盘工作室</h2>
+          </div>
+          <div class="review-head-actions">
+            <button class="ghost-btn tiny" id="rvAnalyzeBtn" type="button">引擎分析</button>
+            <button class="ghost-btn tiny" id="rvRecordBtn" type="button">录制视频</button>
+            <button class="icon-btn" id="rvCloseBtn" type="button" aria-label="关闭复盘">✕</button>
+          </div>
+        </header>
+
+        <div class="review-body">
+          <section class="review-stage">
+            <div class="review-canvas-wrap">
+              <canvas id="reviewCanvas" width="880" height="880"></canvas>
+              <div class="review-badge" id="rvTurnBadge">开局</div>
+              <div class="review-progress" id="rvProgress"><i></i></div>
+            </div>
+            <div class="review-controls">
+              <button id="rvFirst" type="button" title="回到开局">⏮</button>
+              <button id="rvPrev" type="button" title="上一步">◀</button>
+              <button id="rvPlay" type="button" class="play" title="自动播放">▶</button>
+              <button id="rvNext" type="button" title="下一步">▶|</button>
+              <button id="rvLast" type="button" title="跳到终局">⏭</button>
+              <span class="rv-spacer"></span>
+              <select id="rvSpeed" title="播放速度">
+                <option value="1600">0.5×</option>
+                <option value="950" selected>1×</option>
+                <option value="550">1.5×</option>
+                <option value="300">2×</option>
+              </select>
+            </div>
+          </section>
+
+          <aside class="review-side">
+            <div class="rv-panel">
+              <div class="rv-tabs" role="tablist">
+                <button data-rvtab="moves" class="active" type="button">棋谱</button>
+                <button data-rvtab="data" type="button">数据</button>
+                <button data-rvtab="video" type="button">视频</button>
+              </div>
+
+              <div class="rv-tab-body" data-rvpanel="moves">
+                <div class="rv-eval-row">
+                  <span>评估</span>
+                  <div class="rv-eval-track"><i id="rvEvalFill"></i></div>
+                  <b id="rvEvalText">0.00</b>
+                </div>
+                <div class="rv-move-list" id="rvMoveList"></div>
+              </div>
+
+              <div class="rv-tab-body hidden" data-rvpanel="data">
+                <label class="rv-field"><span>FEN</span>
+                  <textarea id="rvFen" rows="3" spellcheck="false"></textarea>
+                </label>
+                <div class="rv-btn-row">
+                  <button class="ghost-btn tiny" id="rvCopyFen" type="button">复制 FEN</button>
+                  <button class="ghost-btn tiny" id="rvLoadFen" type="button">载入 FEN</button>
+                </div>
+                <label class="rv-field"><span>PGN</span>
+                  <textarea id="rvPgn" rows="5" spellcheck="false"></textarea>
+                </label>
+                <div class="rv-btn-row">
+                  <button class="ghost-btn tiny" id="rvCopyPgn" type="button">复制 PGN</button>
+                  <button class="ghost-btn tiny" id="rvLoadPgn" type="button">载入 PGN</button>
+                </div>
+                <div class="rv-stats" id="rvStats"></div>
+              </div>
+
+              <div class="rv-tab-body hidden" data-rvpanel="video">
+                <p class="rv-lead">把这一局直接录成视频，发到抖音、B 站或朋友圈。镜头会自动跟着关键手走。</p>
+                <label class="rv-field"><span>片段</span>
+                  <select id="rvVideoMode">
+                    <option value="full">完整对局</option>
+                    <option value="highlights">精彩集锦</option>
+                  </select>
+                </label>
+                <label class="rv-field"><span>画幅</span>
+                  <select id="rvVideoRatio">
+                    <option value="square">1:1 正方形</option>
+                    <option value="vertical">9:16 竖屏</option>
+                    <option value="wide">16:9 横屏</option>
+                  </select>
+                </label>
+                <label class="rv-check"><input type="checkbox" id="rvCinema" checked> 电影运镜</label>
+                <label class="rv-check"><input type="checkbox" id="rvCaptions" checked> 显示走法字幕</label>
+                <button class="primary-btn small" id="rvStartRecord" type="button"><span>开始录制</span></button>
+                <div class="rv-rec-status" id="rvRecStatus">就绪</div>
+                <video id="rvPreview" class="rv-preview" playsinline muted></video>
+                <a class="ghost-btn tiny hidden" id="rvDownload" download="gambit-replay.webm">下载视频</a>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
@@ -275,6 +410,6 @@
     <div class="toast-stack" id="toastStack" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="js/main.js?v=9"></script>
+  <script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>
