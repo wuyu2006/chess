@@ -687,7 +687,9 @@ export class ChessScene {
     this.onReady();
     // Shader compilation is expensive; run it after the first frame has been
     // shown so the loading screen never waits on it.
-    setTimeout(() => this._prewarmEffects(), 160);
+    const warm = () => this._prewarmEffects();
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 1200 });
+    else setTimeout(warm, 300);
     return this;
   }
 
