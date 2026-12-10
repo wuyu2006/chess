@@ -253,7 +253,7 @@ export class ChessScene {
       powerPreference: 'high-performance',
       stencil: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.7 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.6));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -312,7 +312,7 @@ export class ChessScene {
     this.keyLight = new THREE.DirectionalLight(0xffefd3, 1.5);
     this.keyLight.position.set(-6.5, 13.5, -7.5);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(2048, 2048);
+    this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.left = -9;
     this.keyLight.shadow.camera.right = 9;
     this.keyLight.shadow.camera.top = 9;
@@ -684,8 +684,10 @@ export class ChessScene {
     this.ready = true;
     onProgress(100, '准备就绪');
     this.setView('w', { instant: true });
-    this._prewarmEffects();
     this.onReady();
+    // Shader compilation is expensive; run it after the first frame has been
+    // shown so the loading screen never waits on it.
+    setTimeout(() => this._prewarmEffects(), 160);
     return this;
   }
 
@@ -1144,7 +1146,7 @@ export class ChessScene {
     const width = window.innerWidth;
     const height = window.innerHeight;
     const mobile = width <= 700;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.7 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 1.6));
     this.renderer.setSize(width, height, false);
     this.composer?.setSize(width, height);
     if (this.camera) {
