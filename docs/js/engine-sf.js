@@ -52,6 +52,7 @@ class StockfishBridge {
     this.readyPromise = null;
     this.broken = false;
     this.searching = null;
+    this.seq = 0;
     this.skill = null;
     this.multiPv = null;
   }
@@ -104,6 +105,8 @@ class StockfishBridge {
   _handleLine(line) {
     const search = this.searching;
     if (!search) return;
+    // Lines from a stopped search must never leak into the next one.
+    if (search.token !== this.seq) return;
     if (line.startsWith('info ') && line.includes(' score ')) {
       const parsed = parseInfo(line);
       if (parsed) search.lines.push(parsed);
@@ -124,7 +127,15 @@ class StockfishBridge {
 
   async search(fen, { level = 5, depth = 0, multiPv = 1 } = {}) {
     await this._ensure();
-    if (this.searching) this.stop();
+    // Finish the previous search first, otherwise its bestmove would resolve
+    // this promise with the wrong position's move.
+    if (this.searching) {
+      this.stop();
+      for (let i = 0; i < 16 && this.searching; i += 1) {
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      this.searching = null;
+    }
     const info = levelInfo(level);
     const targetDepth = depth || info.depth;
     const worker = this.worker;
@@ -137,6 +148,9 @@ class StockfishBridge {
       this.skill = info.skill;
       worker.postMessage(`setoption name Skill Level value ${info.skill}`);
     }
+    // Fresh hash: without this a shallow cached score can dominate the next
+    // search and make identical positions score differently.
+    worker.postMessage('ucinewgame');
     worker.postMessage(`position fen ${fen}`);
 
     return new Promise((resolve) => {
@@ -148,7 +162,9 @@ class StockfishBridge {
         this.stop();
         current.resolve({ bestmove: null, lines: dedupe(current.lines) });
       }, budget);
+      this.seq += 1;
       this.searching = {
+        token: this.seq,
         lines: [],
         resolve: (value) => {
           clearTimeout(timer);

@@ -216,10 +216,10 @@ export class ReviewStudio {
     }
     const value = this.evals[this.index];
     if (value) {
-      const cp = value.cp ?? 0;
-      const pct = Math.max(2, Math.min(98, 50 + (cp / 800) * 48));
+      const white = this._whiteEval(value) ?? 0;
+      const pct = Math.max(2, Math.min(98, 50 + (white / 800) * 48));
       if (this.els.evalFill) this.els.evalFill.style.width = `${pct}%`;
-      if (this.els.evalText) this.els.evalText.textContent = fmtEval(value.cp, value.mate);
+      if (this.els.evalText) this.els.evalText.textContent = fmtEval(Math.round(white), null);
     } else if (this.els.evalText) {
       this.els.evalText.textContent = '—';
     }
@@ -598,14 +598,14 @@ export class ReviewStudio {
       this.onToast('没有可分析的着法');
       return;
     }
-    this.onToast(`开始分析 ${total} 手，大约需要 ${Math.round(total * 0.35)} 秒`);
+    this.onToast(`开始分析 ${total} 手，大约需要 ${Math.round(total * 0.5)} 秒`);
     this.evals = [{ cp: 0, mate: null }];
     const started = performance.now();
     for (let i = 1; i < this.frames.length; i += 1) {
       if (!this.isOpen()) break;
       const fen = this.frames[i].fen;
       try {
-        const result = await stockfish.search(fen, { level: 20, depth: 8 });
+        const result = await stockfish.search(fen, { level: 20, depth: 9 });
         const top = result.lines?.[0];
         const cp = top?.cp ?? null;
         const mate = top?.mate ?? null;
@@ -644,21 +644,30 @@ export class ReviewStudio {
     this.onToast(`分析完成，用时 ${seconds} 秒`);
   }
 
+  /** analyzeAll already normalises every score to White's view. */
+  _whiteEval(entry) {
+    if (!entry) return null;
+    if (entry.mate !== null && entry.mate !== undefined) return Math.sign(entry.mate) * 1000;
+    return entry.cp ?? null;
+  }
+
   _classify() {
     for (let i = 1; i < this.frames.length; i += 1) {
       const prev = this.evals[i - 1];
       const cur = this.evals[i];
       if (!prev || !cur) continue;
-      const before = prev.mate !== null ? Math.sign(prev.mate) * 1000 : prev.cp ?? 0;
-      const after = cur.mate !== null ? Math.sign(cur.mate) * 1000 : cur.cp ?? 0;
-      const loss = i % 2 === 1 ? before - after : after - before;
+      const before = this._whiteEval(prev);
+      const after = this._whiteEval(cur);
+      if (before === null || after === null) continue;
+      const mover = this.frames[i]?.color || (i % 2 === 1 ? 'w' : 'b');
+      const loss = mover === 'w' ? before - after : after - before;
       if (cur.mate !== null && Math.abs(cur.mate) <= 2) {
         cur.tag = { label: '杀', cls: 'good' };
-      } else if (loss >= 300) {
+      } else if (loss >= 260) {
         cur.tag = { label: '大漏', cls: 'blunder' };
-      } else if (loss >= 130) {
+      } else if (loss >= 110) {
         cur.tag = { label: '失误', cls: 'mistake' };
-      } else if (loss <= -80 && Math.abs(after) > 150) {
+      } else if (loss <= -140 && Math.abs(after) > 180) {
         cur.tag = { label: '妙手', cls: 'good' };
       }
     }
