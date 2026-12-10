@@ -125,7 +125,7 @@ export async function loadServerConfig() {
   const response = await fetch('/api/config', { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`配置服务不可用（${response.status}）`);
   const config = await response.json();
-  if (!config?.providers) throw new Error('配置格式无效。');
+  if (!config?.providers) throw new Error('配置格式无效');
   serverMode = true;
   return config;
 }
@@ -156,7 +156,7 @@ function getWorker() {
     };
     worker.onerror = (event) => {
       workerBroken = true;
-      const error = new Error(event?.message || '本地引擎线程异常。');
+      const error = new Error(event?.message || '本地引擎线程异常');
       for (const [id, item] of pending) {
         clearTimeout(item.timer);
         item.reject(error);
@@ -224,7 +224,7 @@ function legacyLocalMove(fen, options) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('本地引擎超时。'));
+      reject(new Error('本地引擎超时'));
     }, 9000);
     pending.set(id, { resolve, reject, timer });
     try {
@@ -258,10 +258,10 @@ function describeSan(move) {
    -------------------------------------------------------------------------- */
 
 const DIRECT_SYSTEM_PROMPT = [
-  '你是一位有自己棋风的国际象棋棋手，正在和对手下快棋。',
-  '按你自己的判断走棋：可以激进、可以稳健，但不要复述引擎评估，也不要每次都挑最“标准”的一步。',
-  '只能从给定的合法着法里选一手，不能编造。',
-  '只输出 JSON，格式：{"move":"Nf3","comment":"不超过18个字的中文短评"}。',
+  '你是一位有自己棋风的国际象棋棋手，正在和对手下快棋',
+  '按你自己的判断走棋：可以激进、可以稳健，但不要复述引擎评估，也不要每次都挑最“标准”的一步',
+  '只能从给定的合法着法里选一手，不能编造',
+  '只输出 JSON，格式：{"move":"Nf3","comment":"不超过18个字的中文短评"}',
 ].join('');
 
 async function requestDirect({ fen, lastMove, model, apiKey, baseUrl, thinking }) {
@@ -286,7 +286,7 @@ async function requestDirect({ fen, lastMove, model, apiKey, baseUrl, thinking }
           { role: 'system', content: DIRECT_SYSTEM_PROMPT },
           {
             role: 'user',
-            content: `FEN: ${fen}\n对手上一步: ${lastMove || '开局'}\n合法着法: ${legalMoves.join(' ')}\n请只返回 JSON。`,
+            content: `FEN: ${fen}\n对手上一步: ${lastMove || '开局'}\n合法着法: ${legalMoves.join(' ')}\n请只返回 JSON，`,
           },
         ],
       }),
@@ -354,7 +354,7 @@ function validateMove(fen, payload) {
 
 function withLocalFallback(fen, reason, started, localOptions) {
   return localEngineMove(fen, localOptions).then((local) => {
-    if (!local?.move) throw new Error(reason || '本地引擎无可用着法。');
+    if (!local?.move) throw new Error(reason || '本地引擎无可用着法');
     return {
       ...local.move,
       comment: local.comment,
@@ -390,7 +390,7 @@ export async function requestAIMove({
   const started = performance.now();
   if (provider === 'offline') {
     const local = await localEngineMove(fen, localOptions);
-    if (!local?.move) throw new Error('当前局面没有可用着法。');
+    if (!local?.move) throw new Error('当前局面没有可用着法');
     return {
       ...local.move,
       comment: local.comment,
@@ -437,7 +437,7 @@ export async function requestAIMove({
     }
     const move = validateMove(fen, data);
     if (!move) {
-      const error = new Error('模型返回了非法着法。');
+      const error = new Error('模型返回了非法着法');
       error.code = 'invalid_move';
       throw error;
     }
@@ -513,7 +513,7 @@ export function stopLocalEngine() {
   worker = null;
   for (const [id, item] of pending) {
     clearTimeout(item.timer);
-    item.reject(new Error('本地引擎已停止。'));
+    item.reject(new Error('本地引擎已停止'));
     pending.delete(id);
   }
 }

@@ -472,11 +472,11 @@ function refreshKeyStatus(providerId) {
   }
   if (el.keyHint) {
     if (offline) {
-      el.keyHint.textContent = '本地引擎不需要 API Key，也不会发出任何网络请求。';
+      el.keyHint.textContent = '本地引擎不需要 API Key，也不会发出任何网络请求';
     } else if (provider?.hasServerKey) {
-      el.keyHint.textContent = '该厂商已在服务端 .env 配置 Key；此处留空即可直接使用。';
+      el.keyHint.textContent = '该厂商已在服务端 .env 配置 Key；此处留空即可直接使用';
     } else {
-      el.keyHint.textContent = 'Key 仅保存在本机浏览器，只会发送给本地 Node 代理。';
+      el.keyHint.textContent = 'Key 仅保存在本机浏览器，只会发送给本地 Node 代理';
     }
   }
 }
@@ -524,7 +524,7 @@ function saveSettings() {
   const providerId = el.settingsProvider?.value || state.provider;
   const provider = getProvider(providerId);
   if (!provider) {
-    toast('未知的模型厂商。', 'error');
+    toast('未知的模型厂商', 'error');
     return;
   }
   const model = el.settingsModel?.value.trim() || provider.defaultModel;
@@ -547,7 +547,7 @@ function saveSettings() {
   updateMatchLabels();
   updateTurnUI();
   closeModal('settingsModal');
-  toast('设置已保存。', 'success');
+  toast('设置已保存', 'success');
 }
 
 /* --------------------------------------------------------------------------
@@ -758,7 +758,7 @@ function resetMatchUI() {
     el.commentStatus.textContent = '待命';
     el.commentStatus.className = 'comment-status';
   }
-  if (el.aiComment) el.aiComment.textContent = '对局开始，等待第一步。';
+  if (el.aiComment) el.aiComment.textContent = '对局开始，等待第一步';
   if (el.moveCount) el.moveCount.textContent = '0 手';
   updateTurnUI();
 }
@@ -796,7 +796,7 @@ function stopThinking() {
 }
 
 function setAIMessage({ comment, status, usage, providerLabel, fallback = false }) {
-  if (el.aiComment) el.aiComment.textContent = comment || '继续专注于棋盘。';
+  if (el.aiComment) el.aiComment.textContent = comment || '继续专注于棋盘';
   if (el.commentStatus) {
     el.commentStatus.textContent = status || (fallback ? '本地接管' : '已落子');
     el.commentStatus.className = `comment-status ${fallback ? 'fallback' : 'live'}`;
@@ -930,9 +930,9 @@ async function commitMove({ from, to, promotion = null, source = 'player', aiRes
   try {
     move = game.move({ from, to, promotion: promotion || undefined });
   } catch (error) {
-    throw new Error(error?.message || '这个着法无法执行。');
+    throw new Error(error?.message || '这个着法无法执行');
   }
-  if (!move) throw new Error('这个着法不合法。');
+  if (!move) throw new Error('这个着法不合法');
 
   state.history = game.history({ verbose: true });
   state.lastMove = move;
@@ -968,7 +968,7 @@ async function commitMove({ from, to, promotion = null, source = 'player', aiRes
 
   if (source === 'ai' && aiResult) {
     const fallback = Boolean(aiResult.fallback);
-    const comment = aiResult.comment || `选择 ${move.san}。`;
+    const comment = aiResult.comment || `选择 ${move.san}，`;
     const usage = formatUsage(aiResult);
     setAIMessage({
       comment,
@@ -1056,7 +1056,7 @@ async function aiTurn() {
           move.to === result.to &&
           (!result.promotion || move.promotion === result.promotion),
       );
-    if (!match) throw new Error('AI 返回的着法无法应用。');
+    if (!match) throw new Error('AI 返回的着法无法应用');
 
     await commitMove({
       from: match.from,
@@ -1078,7 +1078,7 @@ async function aiTurn() {
         promotion: emergency.promotion || null,
         source: 'ai',
         aiResult: {
-          comment: '本地应急着法。',
+          comment: '本地应急着法',
           provider: 'offline',
           providerLabel: '本地引擎',
           fallback: true,
@@ -1110,27 +1110,27 @@ function buildGameOverInfo() {
     const winner = otherColor(game.turn());
     const playerWon = winner === state.playerColor;
     return {
-      title: playerWon ? '胜利。' : '败北。',
-      subtitle: playerWon ? `你将死了 ${opponent}。` : `${opponent} 将死了你。`,
+      title: playerWon ? '胜利' : '败北',
+      subtitle: playerWon ? `你将死了 ${opponent}，` : `${opponent} 将死了你，`,
       result: playerWon ? '你胜' : 'AI 胜',
       crown: playerWon ? '♛' : '♟',
       sound: playerWon ? 'win' : 'lose',
     };
   }
   if (game.isStalemate()) {
-    return { title: '逼和。', subtitle: '无子可动，棋盘归于平衡。', result: '和棋', crown: '½', sound: 'draw' };
+    return { title: '逼和', subtitle: '无子可动，棋盘归于平衡', result: '和棋', crown: '½', sound: 'draw' };
   }
   if (game.isInsufficientMaterial()) {
-    return { title: '和棋。', subtitle: '子力不足，无法完成将杀。', result: '和棋', crown: '½', sound: 'draw' };
+    return { title: '和棋', subtitle: '子力不足，无法完成将杀', result: '和棋', crown: '½', sound: 'draw' };
   }
   if (game.isThreefoldRepetition()) {
-    return { title: '和棋。', subtitle: '同一局面出现三次，双方握手言和。', result: '和棋', crown: '½', sound: 'draw' };
+    return { title: '和棋', subtitle: '同一局面出现三次，双方握手言和', result: '和棋', crown: '½', sound: 'draw' };
   }
   if (game.isDrawByFiftyMoves()) {
-    return { title: '和棋。', subtitle: '五十回合内没有吃子或兵的移动。', result: '和棋', crown: '½', sound: 'draw' };
+    return { title: '和棋', subtitle: '五十回合内没有吃子或兵的移动', result: '和棋', crown: '½', sound: 'draw' };
   }
   if (game.isDraw()) {
-    return { title: '和棋。', subtitle: '棋盘已经无法产生决定性的结果。', result: '和棋', crown: '½', sound: 'draw' };
+    return { title: '和棋', subtitle: '棋盘已经无法产生决定性的结果', result: '和棋', crown: '½', sound: 'draw' };
   }
   return null;
 }
@@ -1175,10 +1175,10 @@ function maybeShowGameOver(delay, session) {
 function resignGame() {
   if (!state.started || state.gameOver) return;
   if (state.busy) {
-    toast('AI 正在落子，请稍候。', 'info');
+    toast('AI 正在落子，请稍候', 'info');
     return;
   }
-  if (!window.confirm('确定要认输吗？本局将立即结束。')) return;
+  if (!window.confirm('确定要认输吗？本局将立即结束')) return;
   state.gameOver = true;
   state.busy = false;
   state.selected = null;
@@ -1186,8 +1186,8 @@ function resignGame() {
   state.scene?.clearSelection();
   setMobileFeed(false);
   showGameOver({
-    title: '你认输了。',
-    subtitle: '局面已封存。下一次，继续。',
+    title: '你认输了',
+    subtitle: '局面已封存，下一次，继续',
     result: 'AI 胜',
     crown: '♟',
     sound: 'lose',
@@ -1200,17 +1200,17 @@ function resignGame() {
 
 function startGame() {
   if (!state.ready) {
-    toast('棋盘仍在装载，请稍等。', 'info');
+    toast('棋盘仍在装载，请稍等', 'info');
     return;
   }
   if (state.provider !== 'offline' && !providerHasCredentials(state.provider)) {
     openSettingsModal();
-    toast('还没有可用的 API Key。请在设置中填写，或选择离线引擎。', 'error', 6000);
+    toast('还没有可用的 API Key，请在设置中填写，或选择离线引擎', 'error', 6000);
     return;
   }
   const provider = getProvider(state.provider);
   if (!provider) {
-    toast('未找到所选模型厂商。', 'error');
+    toast('未找到所选模型厂商', 'error');
     return;
   }
   state.session += 1;
@@ -1252,20 +1252,20 @@ function startGame() {
 function undoMove() {
   if (!state.started) return;
   if (state.busy) {
-    toast('AI 正在思考，暂时不能悔棋。', 'info');
+    toast('AI 正在思考，暂时不能悔棋', 'info');
     return;
   }
   if (state.gameOver) {
-    toast('本局已经结束，请开始新对局。', 'info');
+    toast('本局已经结束，请开始新对局', 'info');
     return;
   }
   const historyLength = state.game.history().length;
   if (!historyLength) {
-    toast('还没有可以撤销的着法。', 'info');
+    toast('还没有可以撤销的着法', 'info');
     return;
   }
   if (state.playerColor === 'b' && historyLength === 1) {
-    toast('你还没有走出自己的第一步。', 'info');
+    toast('你还没有走出自己的第一步', 'info');
     return;
   }
 
@@ -1274,7 +1274,7 @@ function undoMove() {
     state.game.undo();
   }
   if (state.game.turn() !== state.playerColor) {
-    toast('暂时无法回到你的回合。', 'info');
+    toast('暂时无法回到你的回合', 'info');
     return;
   }
 
@@ -1297,13 +1297,13 @@ function undoMove() {
   renderEvaluation();
   updateTurnUI();
   state.audio?.move();
-  toast('已悔棋。', 'success');
+  toast('已悔棋', 'success');
 }
 
 function newGame() {
   if (!state.started) return;
-  if (state.busy && !window.confirm('AI 仍在思考。仍要以当前设置开始新对局吗？')) return;
-  if (!state.busy && !state.gameOver && !window.confirm('开始新对局？当前进度将丢失。')) return;
+  if (state.busy && !window.confirm('AI 仍在思考，仍要以当前设置开始新对局吗？')) return;
+  if (!state.busy && !state.gameOver && !window.confirm('开始新对局？当前进度将丢失')) return;
   startGame();
 }
 
@@ -1381,7 +1381,7 @@ function bindEvents() {
     setupModelOptions(OFFLINE_PROVIDER, 'gambit-local');
     updateSetupInfo();
     savePrefs();
-    toast('已切换到内置离线引擎。', 'success');
+    toast('已切换到内置离线引擎', 'success');
   });
 
   document.querySelectorAll('.level-track').forEach((track) => {
@@ -1423,7 +1423,7 @@ function bindEvents() {
     setApiKey(providerId, '');
     if (el.settingsApiKey) el.settingsApiKey.value = '';
     refreshKeyStatus(providerId);
-    toast('已清除当前厂商的本地 Key。', 'success');
+    toast('已清除当前厂商的本地 Key', 'success');
   });
 
   el.settingsProvider?.addEventListener('change', () => {
@@ -1473,7 +1473,7 @@ function bindEvents() {
 
   el.canvas?.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
-    toast('3D 渲染上下文已丢失，请刷新页面。', 'error', 8000);
+    toast('3D 渲染上下文已丢失，请刷新页面', 'error', 8000);
   });
 }
 
@@ -1501,7 +1501,7 @@ async function init() {
       onImpact: handleImpact,
     });
   } catch (error) {
-    state.loadError = error?.message || '无法初始化 3D 渲染。';
+    state.loadError = error?.message || '无法初始化 3D 渲染';
     setLoading(0, '无法初始化 3D 渲染');
     if (el.loaderText) el.loaderText.textContent = `${state.loadError} · 请确认浏览器支持 WebGL2`;
     console.error(error);
@@ -1542,7 +1542,7 @@ async function init() {
       if (state.ready && !state.started) el.liveText && (el.liveText.textContent = '等待开局');
     }, 850);
   } catch (error) {
-    state.loadError = error?.message || '棋盘载入失败。';
+    state.loadError = error?.message || '棋盘载入失败';
     console.error(error);
     setLoading(100, '棋盘载入失败');
     if (el.loaderText) el.loaderText.textContent = `资源载入失败 · ${state.loadError}`;
