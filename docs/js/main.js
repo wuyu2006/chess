@@ -70,6 +70,9 @@ const el = {
   undoBtn: $('undoBtn'),
   flipBtn: $('flipBtn'),
   resignBtn: $('resignBtn'),
+  reviewBtn: $('reviewBtn'),
+  reviewTopBtn: $('reviewTopBtn'),
+  importBtn: $('importBtn'),
   materialAdvantage: $('materialAdvantage'),
   materialFill: $('materialFill'),
   humanCaptures: $('humanCaptures'),
@@ -158,13 +161,15 @@ let prefs = loadPrefs();
 
 const reviewStudio = new ReviewStudio({ onToast: (message) => toast(message, 'info', 3000) });
 
-function openReview() {
-  const history = state.history.length ? state.history : state.game.history({ verbose: true });
-  if (!history.length) {
-    toast('还没有可复盘的棋谱', 'info', 2600);
-    return;
-  }
+function openReview({ importFirst = false } = {}) {
+  const history = state.history.length ? state.history : state.game?.history({ verbose: true }) || [];
   reviewStudio.open({ startFen: new Chess().fen(), history });
+  if (importFirst || !history.length) {
+    // Empty board is still a valid review session: it is where a FEN or PGN
+    // gets pasted, so the button never feels dead.
+    reviewStudio.promptImport();
+    if (!history.length) toast('粘贴 FEN 或 PGN，然后点“载入”', 'info', 3600);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1415,7 +1420,8 @@ function bindEvents() {
     closeModal('gameOverModal');
     openReview();
   });
-  el.reviewTopBtn?.addEventListener('click', openReview);
+  el.reviewTopBtn?.addEventListener('click', () => openReview());
+  el.importBtn?.addEventListener('click', () => openReview({ importFirst: true }));
   el.backToSetupBtn?.addEventListener('click', backToSetup);
   el.rematchBtn?.addEventListener('click', () => {
     closeModal('gameOverModal');

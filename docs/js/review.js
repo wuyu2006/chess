@@ -156,6 +156,26 @@ export class ReviewStudio {
     return this.root?.classList.contains('open');
   }
 
+  /** Jump to one of the side tabs: moves / data / video. */
+  showTab(name) {
+    this.root?.querySelectorAll('[data-rvtab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.rvtab === name);
+    });
+    this.root?.querySelectorAll('[data-rvpanel]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.rvpanel !== name);
+    });
+  }
+
+  /** Open the data tab and put the cursor in the FEN box. */
+  promptImport() {
+    this.showTab('data');
+    const field = this.els.fen;
+    if (field) {
+      field.focus();
+      field.select?.();
+    }
+  }
+
   /* ---------------------------------------------------------------- data */
 
   open({ startFen, history } = {}) {
@@ -576,7 +596,7 @@ export class ReviewStudio {
           color: move.color,
         });
       }
-      this.index = 0;
+      this.index = Math.max(0, this.frames.length - 1);
       this.evals = [];
       this.renderMoveList();
       this.syncData();
