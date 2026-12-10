@@ -1048,6 +1048,17 @@ export class ChessScene {
      Render loop & lifecycle
      ------------------------------------------------------------------------ */
 
+  /** Lower the cap while the engine is thinking, raise it again after. */
+  setFpsCap(value) {
+    this.fpsCap = value ? Number(value) : 0;
+  }
+
+  /** Freeze rendering entirely so a single-threaded engine gets the CPU. */
+  setPaused(value) {
+    this.paused = Boolean(value);
+    if (!this.paused) this._lastTick = performance.now();
+  }
+
   start() {
     if (this.started || this.disposed) return;
     this.started = true;
@@ -1058,6 +1069,10 @@ export class ChessScene {
 
   _tick() {
     if (this.disposed) return;
+    if (this.paused) {
+      this._raf = requestAnimationFrame(this._boundTick);
+      return;
+    }
     const now = performance.now();
     const dt = this._lastTick ? Math.min((now - this._lastTick) / 1000, 0.05) : 0;
     this._lastTick = now;
@@ -1092,7 +1107,12 @@ export class ChessScene {
       }
     }
 
-    this.composer.render();
+    // Cap the render rate so the engine worker keeps a core while thinking.
+    const cap = this.fpsCap || 0;
+    if (!cap || now - (this._lastRender || 0) >= 1000 / cap - 1) {
+      this._lastRender = now;
+      this.composer.render();
+    }
     if (shakeActive) this.camera.position.copy(basePosition);
     this._raf = requestAnimationFrame(this._boundTick);
   }
@@ -1161,7 +1181,7 @@ export class ChessScene {
 
   _addTween(duration, update, complete) {
     const tween = {
-      elapsed: 0,
+      startedAt: performance.now(),
       duration: Math.max(0.016, duration),
       update,
       complete,
@@ -1170,11 +1190,14 @@ export class ChessScene {
     return tween;
   }
 
-  _updateTweens(dt) {
+  _updateTweens() {
+    // Wall-clock, not frame delta: a slow device must still finish a move in
+    // about half a second instead of stretching it by the dropped frames.
+    const now = performance.now();
     for (const tween of [...this.tweens]) {
-      tween.elapsed = Math.min(tween.duration, tween.elapsed + dt);
-      const raw = tween.elapsed / tween.duration;
-      tween.update?.(raw, tween.elapsed);
+      const elapsed = (now - tween.startedAt) / 1000;
+      const raw = Math.min(1, elapsed / tween.duration);
+      tween.update?.(raw, elapsed);
       if (raw >= 1) {
         this.tweens.delete(tween);
         tween.complete?.();

@@ -605,7 +605,7 @@ export class ReviewStudio {
       if (!this.isOpen()) break;
       const fen = this.frames[i].fen;
       try {
-        const result = await stockfish.search(fen, { level: 20, depth: 9 });
+        const result = await stockfish.search(fen, { level: 20, depth: 9, fresh: true });
         const top = result.lines?.[0];
         const cp = top?.cp ?? null;
         const mate = top?.mate ?? null;

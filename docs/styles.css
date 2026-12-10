@@ -2011,7 +2011,8 @@ select:focus-visible {
   font-size: 9.5px;
   line-height: 1.55;
   animation: toastIn 0.45s var(--ease) both;
-  pointer-events: auto;
+  /* A toast must never eat a tap meant for the button underneath it. */
+  pointer-events: none;
 }
 
 .toast::before {
@@ -2567,8 +2568,9 @@ select:focus-visible {
   }
 
   .toast-stack {
+    top: 62px;
     right: 12px;
-    bottom: 118px;
+    bottom: auto;
     left: 12px;
     width: auto;
   }
@@ -2732,7 +2734,7 @@ select:focus-visible {
     radial-gradient(600px 380px at 50% 30%, rgba(214, 179, 106, 0.07), transparent 70%),
     rgba(0, 0, 0, 0.18);
 }
-.review-canvas-wrap { position: relative; width: min(100%, 62vh); aspect-ratio: 1 / 1; }
+.review-canvas-wrap { position: relative; flex: 0 0 auto; width: min(100%, 62vh); aspect-ratio: 1 / 1; }
 #reviewCanvas {
   width: 100%;
   height: 100%;
@@ -2877,6 +2879,9 @@ select:focus-visible {
 .rv-preview { width: 100%; border-radius: 10px; background: #000; display: none; }
 .rv-preview.show { display: block; }
 .ghost-btn.tiny { height: 30px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+
+#rvDownload.hidden,
+.ghost-btn.hidden { display: none; }
 
 @media (max-width: 900px) {
   .review-body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 46vh; }

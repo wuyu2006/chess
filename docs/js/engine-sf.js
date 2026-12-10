@@ -12,12 +12,12 @@ export const LEVELS = [
   { level: 2, name: '入门', tag: '只看眼前一步', skill: 2, depth: 2 },
   { level: 3, name: '业余', tag: '约 1200 Elo', skill: 4, depth: 3 },
   { level: 4, name: '熟练', tag: '约 1500 Elo', skill: 7, depth: 4 },
-  { level: 5, name: '中级', tag: '约 1750 Elo', skill: 10, depth: 5 },
-  { level: 6, name: '高级', tag: '约 2000 Elo', skill: 13, depth: 6 },
-  { level: 7, name: '专家', tag: '约 2200 Elo', skill: 16, depth: 8 },
-  { level: 8, name: '大师', tag: '约 2400 Elo', skill: 18, depth: 10 },
-  { level: 9, name: '特级大师', tag: '约 2650 Elo', skill: 19, depth: 12 },
-  { level: 10, name: '特技大师', tag: '满血 Stockfish', skill: 20, depth: 14 },
+  { level: 5, name: '中级', tag: '约 1750 Elo', skill: 10, depth: 4 },
+  { level: 6, name: '高级', tag: '约 2000 Elo', skill: 13, depth: 5 },
+  { level: 7, name: '专家', tag: '约 2200 Elo', skill: 16, depth: 6 },
+  { level: 8, name: '大师', tag: '约 2400 Elo', skill: 18, depth: 8 },
+  { level: 9, name: '特级大师', tag: '约 2650 Elo', skill: 19, depth: 10 },
+  { level: 10, name: '特技大师', tag: '满血 Stockfish', skill: 20, depth: 12 },
 ];
 
 export function levelInfo(level) {
@@ -125,7 +125,7 @@ class StockfishBridge {
     return this.init();
   }
 
-  async search(fen, { level = 5, depth = 0, multiPv = 1 } = {}) {
+  async search(fen, { level = 5, depth = 0, multiPv = 1, fresh = false } = {}) {
     await this._ensure();
     // Finish the previous search first, otherwise its bestmove would resolve
     // this promise with the wrong position's move.
@@ -148,13 +148,13 @@ class StockfishBridge {
       this.skill = info.skill;
       worker.postMessage(`setoption name Skill Level value ${info.skill}`);
     }
-    // Fresh hash: without this a shallow cached score can dominate the next
-    // search and make identical positions score differently.
-    worker.postMessage('ucinewgame');
+    // A clean hash makes analysis reproducible. In a live game it only costs
+    // time, so we clear it for review analysis and skip it while playing.
+    if (fresh) worker.postMessage('ucinewgame');
     worker.postMessage(`position fen ${fen}`);
 
     return new Promise((resolve) => {
-      const budget = Math.max(6000, targetDepth * 1800);
+      const budget = Math.min(8000, Math.max(4000, targetDepth * 500));
       const timer = setTimeout(() => {
         if (!this.searching) return;
         const current = this.searching;

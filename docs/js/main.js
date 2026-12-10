@@ -1024,6 +1024,8 @@ async function aiTurn() {
   state.legalMoves = [];
   state.scene?.clearSelection();
   startThinking();
+  // Free up CPU for the asm.js engine while it searches.
+  state.scene?.setFpsCap?.(4);
 
   try {
     await sleep(state.provider === 'offline' ? 260 : 420 + Math.random() * 280);
@@ -1040,7 +1042,10 @@ async function aiTurn() {
       localOptions: { level: state.level },
     });
 
-    if (session !== state.session || !state.started || state.gameOver) return;
+    if (session !== state.session || !state.started || state.gameOver) {
+      state.scene?.setFpsCap?.(0);
+      return;
+    }
 
     if (result.fallback) {
       const details = result.fallbackReason ? `：${result.fallbackReason}` : '';
@@ -1058,6 +1063,7 @@ async function aiTurn() {
       );
     if (!match) throw new Error('AI 返回的着法无法应用');
 
+    state.scene?.setFpsCap?.(0);
     await commitMove({
       from: match.from,
       to: match.to,
@@ -1091,6 +1097,7 @@ async function aiTurn() {
       toast(`本地引擎也无法继续：${fallbackError.message}`, 'error', 6500);
     }
   } finally {
+    state.scene?.setFpsCap?.(0);
     if (session === state.session) {
       state.busy = false;
       stopThinking();
