@@ -388,7 +388,7 @@ function updateSetupInfo() {
   if (el.modelInfoSub) {
     el.modelInfoSub.textContent =
       provider.id === 'offline'
-        ? '极小化极大 + 静态评估 · 无需网络'
+        ? 'Stockfish 10 精简版 · 十档难度 · 无需网络'
         : provider.note || `${provider.label} · 每步一次请求`;
   }
   if (el.modelStatus) {
@@ -556,8 +556,8 @@ function saveSettings() {
 
 function updateMatchLabels() {
   const provider = getProvider(state.provider);
-  const aiModel = provider?.id === 'offline' ? 'GAMBIT LOCAL' : provider?.short || currentProviderLabel();
-  const aiName = provider?.id === 'offline' ? 'Gambit Local Engine' : modelDisplayName(state.model);
+  const aiModel = provider?.id === 'offline' ? 'STOCKFISH' : provider?.short || currentProviderLabel();
+  const aiName = provider?.id === 'offline' ? 'Stockfish Engine' : modelDisplayName(state.model);
   if (el.aiName) el.aiName.textContent = aiName;
   if (el.aiProviderLabel) el.aiProviderLabel.textContent = currentProviderLabel();
   if (el.commentProvider) el.commentProvider.textContent = aiModel.toUpperCase().slice(0, 20);

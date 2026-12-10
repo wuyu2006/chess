@@ -78,6 +78,8 @@ const MODEL_NAMES = {
   'qwen3.5-plus': 'Qwen3.5 Plus',
   'qwen-plus': 'Qwen Plus',
   'glm-5': 'GLM-5',
+  'stockfish-10': 'Stockfish 10 Lite',
+  'gambit-local': 'Stockfish 10 Lite',
   'glm-4.7': 'GLM-4.7',
   'glm-4.6': 'GLM-4.6',
   'grok-4.1': 'Grok 4.1',
