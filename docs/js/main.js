@@ -73,6 +73,15 @@ const el = {
   reviewBtn: $('reviewBtn'),
   reviewTopBtn: $('reviewTopBtn'),
   importBtn: $('importBtn'),
+  importSheet: $('importSheet'),
+  importCloseBtn: $('importCloseBtn'),
+  importDrop: $('importDrop'),
+  importFile: $('importFile'),
+  importText: $('importText'),
+  importHint: $('importHint'),
+  importSampleBtn: $('importSampleBtn'),
+  importReviewBtn: $('importReviewBtn'),
+  importPlayBtn: $('importPlayBtn'),
   materialAdvantage: $('materialAdvantage'),
   materialFill: $('materialFill'),
   humanCaptures: $('humanCaptures'),
@@ -155,11 +164,109 @@ const state = {
   thinkingIndex: 0,
   level: 5,
   loadError: '',
+  pendingLoad: null,
 };
 
 let prefs = loadPrefs();
 
 const reviewStudio = new ReviewStudio({ onToast: (message) => toast(message, 'info', 3000) });
+
+/* --------------------------------------------------------------------------
+   Import a game (PGN / FEN) straight from the start screen
+   -------------------------------------------------------------------------- */
+
+const SAMPLE_PGN = `[Event "Gambit 示例对局"]
+[Site "Gambit"]
+[White "Morphy"]
+[Black "Duke of Brunswick"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6
+7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7
+12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8
+17. Rd8# 1-0`;
+
+function looksLikeFen(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  if (t.includes('[') || /\d+\s*\.\s*[a-hKQO]/.test(t)) return false;
+  return /^[rnbqkpRNBQKP1-8\/]+\s+[wb]/.test(t) || t.split(/\s+/).length >= 4;
+}
+
+function detectImport(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  if (looksLikeFen(raw)) return { kind: 'fen', value: raw.split(/\n+/)[0].trim() };
+  return { kind: 'pgn', value: raw };
+}
+
+function openImportSheet() {
+  el.setupOverlay?.classList.add('importing');
+  el.importSheet?.classList.add('open');
+  el.importSheet?.setAttribute('aria-hidden', 'false');
+  if (el.importHint) el.importHint.textContent = '自动识别 PGN 与 FEN · 载入后可直接复盘或接着下';
+  setTimeout(() => el.importText?.focus(), 220);
+}
+
+function closeImportSheet() {
+  el.setupOverlay?.classList.remove('importing');
+  el.importSheet?.classList.remove('open');
+  el.importSheet?.setAttribute('aria-hidden', 'true');
+}
+
+async function readImportFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    if (!el.importText) return;
+    el.importText.value = text.trim();
+    if (el.importHint) el.importHint.textContent = `已读取 ${file.name} · ${Math.round(text.length / 1024) || 1} KB`;
+  } catch {
+    toast('文件读取失败，请重新选择', 'error');
+  }
+}
+
+/** Validate the text and hand back { kind, value } or null. */
+function takeImportText(quiet = false) {
+  const parsed = detectImport(el.importText?.value || '');
+  if (!parsed) {
+    if (!quiet) toast('先粘贴 PGN 或 FEN，或选择一个文件', 'info', 3200);
+    return null;
+  }
+  try {
+    if (parsed.kind === 'fen') {
+      // eslint-disable-next-line no-new
+      new Chess(parsed.value);
+    } else {
+      const probe = new Chess();
+      probe.loadPgn(parsed.value);
+      if (!probe.history().length) throw new Error('没有可用的着法');
+    }
+  } catch (error) {
+    if (!quiet) toast(`${parsed.kind.toUpperCase()} 格式不正确：${error.message}`, 'error', 4000);
+    return null;
+  }
+  return parsed;
+}
+
+function importToReview() {
+  const parsed = takeImportText();
+  if (!parsed) return;
+  closeImportSheet();
+  el.setupOverlay?.classList.add('hidden');
+  const history = [];
+  reviewStudio.open({ startFen: new Chess().fen(), history });
+  if (parsed.kind === 'fen') reviewStudio.loadFen(parsed.value);
+  else reviewStudio.loadPgn(parsed.value);
+}
+
+function importToPlay() {
+  const parsed = takeImportText();
+  if (!parsed) return;
+  closeImportSheet();
+  state.pendingLoad = parsed;
+  startGame();
+}
 
 function openReview({ importFirst = false } = {}) {
   const history = state.history.length ? state.history : state.game?.history({ verbose: true }) || [];
@@ -1228,6 +1335,19 @@ function startGame() {
   state.session += 1;
   state.game = new Chess();
   state.history = [];
+  if (state.pendingLoad) {
+    const pending = state.pendingLoad;
+    state.pendingLoad = null;
+    try {
+      if (pending.kind === 'fen') state.game.load(pending.value);
+      else state.game.loadPgn(pending.value);
+      state.history = state.game.history({ verbose: true });
+    } catch {
+      state.game = new Chess();
+      state.history = [];
+      toast('这盘棋没能载入，已回到开局', 'error', 4200);
+    }
+  }
   state.gameOver = false;
   state.busy = false;
   state.selected = null;
@@ -1244,6 +1364,11 @@ function startGame() {
 
   state.scene?.setFen(state.game.fen());
   state.scene?.clearHighlights();
+  const loadedLast = state.history[state.history.length - 1];
+  if (loadedLast) {
+    state.lastMove = loadedLast;
+    state.scene?.setLastMove(loadedLast.from, loadedLast.to);
+  }
   state.scene?.setView(state.playerColor, { instant: false, duration: 900 });
   state.started = true;
   el.setupOverlay?.classList.add('hidden');
@@ -1254,7 +1379,7 @@ function startGame() {
   state.audio?.place();
 
   const session = state.session;
-  if (state.aiColor === 'w') {
+  if (state.game.turn() === state.aiColor && !state.gameOver) {
     setTimeout(() => {
       if (session === state.session && state.started && !state.gameOver) aiTurn();
     }, 1050);
@@ -1421,7 +1546,35 @@ function bindEvents() {
     openReview();
   });
   el.reviewTopBtn?.addEventListener('click', () => openReview());
-  el.importBtn?.addEventListener('click', () => openReview({ importFirst: true }));
+  el.importBtn?.addEventListener('click', openImportSheet);
+  el.importCloseBtn?.addEventListener('click', closeImportSheet);
+  el.importDrop?.addEventListener('click', () => el.importFile?.click());
+  el.importFile?.addEventListener('change', (event) => {
+    readImportFile(event.target.files?.[0]);
+    event.target.value = '';
+  });
+  el.importSampleBtn?.addEventListener('click', () => {
+    if (!el.importText) return;
+    el.importText.value = SAMPLE_PGN;
+    if (el.importHint) el.importHint.textContent = '示例：Morphy 歌剧对局 · 17 手将杀';
+  });
+  el.importReviewBtn?.addEventListener('click', importToReview);
+  el.importPlayBtn?.addEventListener('click', importToPlay);
+  el.importText?.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') importToReview();
+  });
+  const dropZone = el.importDrop;
+  if (dropZone) {
+    ['dragenter', 'dragover'].forEach((type) => dropZone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropZone.classList.add('dragging');
+    }));
+    ['dragleave', 'drop'].forEach((type) => dropZone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropZone.classList.remove('dragging');
+    }));
+    dropZone.addEventListener('drop', (event) => readImportFile(event.dataTransfer?.files?.[0]));
+  }
   el.backToSetupBtn?.addEventListener('click', backToSetup);
   el.rematchBtn?.addEventListener('click', () => {
     closeModal('gameOverModal');

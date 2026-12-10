@@ -7,7 +7,7 @@
   <meta name="description" content="GAMBIT — 一座可以与大语言模型对弈的 3D 国际象棋棋盘">
   <title>GAMBIT · Neural Chess</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=21">
   <script type="importmap">
     {
       "imports": {
@@ -230,14 +230,45 @@
 
           <button class="primary-btn" id="startBtn" type="button"><span>开始对局</span><span class="btn-arrow">→</span></button>
 
+          <button class="secondary-btn" id="importBtn" type="button">
+            <span class="sb-icon">⤓</span>
+            <span class="sb-copy"><b>导入棋局</b><small>粘贴 PGN / FEN，或选择本地文件</small></span>
+            <span class="sb-arrow">→</span>
+          </button>
+
           <div class="setup-links">
             <button class="text-btn" id="openSettingsFromSetup" type="button">API 与模型设置</button>
             <span>·</span>
             <button class="text-btn" id="offlineBtn" type="button">使用离线引擎</button>
-            <span>·</span>
-            <button class="text-btn" id="importBtn" type="button">导入棋局</button>
           </div>
         </section>
+      </div>
+
+      <div class="import-scrim" id="importScrim"></div>
+      <div class="import-sheet" id="importSheet" aria-hidden="true">
+        <div class="import-head">
+          <div>
+            <div class="eyebrow">LOAD GAME</div>
+            <h3>导入棋局</h3>
+          </div>
+          <button class="icon-btn" id="importCloseBtn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <p class="import-lead">粘贴整局 PGN 棋谱，或一个 FEN 局面，也可以直接选择本地文件</p>
+
+        <button class="import-drop" id="importDrop" type="button">
+          <span class="drop-icon">⤓</span>
+          <span class="drop-copy"><b>拖入或点击选择文件</b><small>支持 .pgn / .fen / .txt</small></span>
+          <input type="file" id="importFile" accept=".pgn,.fen,.txt,text/plain" hidden>
+        </button>
+
+        <textarea id="importText" rows="7" spellcheck="false" placeholder="[Event &quot;Casual Game&quot;]&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …&#10;&#10;或直接粘贴 FEN：&#10;rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"></textarea>
+        <div class="import-hint" id="importHint">自动识别 PGN 与 FEN · 载入后可直接复盘或接着下</div>
+
+        <div class="import-actions">
+          <button class="ghost-btn" id="importSampleBtn" type="button">载入示例</button>
+          <button class="ghost-btn" id="importReviewBtn" type="button">进入复盘</button>
+          <button class="primary-btn" id="importPlayBtn" type="button"><span>接着下</span><span class="btn-arrow">→</span></button>
+        </div>
       </div>
     </div>
 
@@ -412,6 +443,6 @@
     <div class="toast-stack" id="toastStack" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="js/main.js?v=20"></script>
+  <script type="module" src="js/main.js?v=21"></script>
 </body>
 </html>

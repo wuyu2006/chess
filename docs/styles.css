@@ -1617,6 +1617,217 @@ select:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
+   Import entry + sheet
+   -------------------------------------------------------------------------- */
+
+.secondary-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 10px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
+  color: var(--text);
+  text-align: left;
+  transition: border-color 0.25s, background 0.25s, transform 0.25s var(--ease);
+}
+
+.secondary-btn:hover {
+  border-color: rgba(214, 179, 106, 0.45);
+  background: linear-gradient(180deg, rgba(214, 179, 106, 0.13), rgba(214, 179, 106, 0.03));
+  transform: translateY(-1px);
+}
+
+.sb-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(214, 179, 106, 0.32);
+  border-radius: 9px;
+  background: rgba(214, 179, 106, 0.1);
+  color: var(--gold-bright);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sb-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sb-copy b {
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+}
+
+.sb-copy small {
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+.sb-arrow {
+  color: var(--gold);
+  font-size: 15px;
+}
+
+.import-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(3, 4, 7, 0.62);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--ease-soft);
+}
+
+.setup-overlay.importing .import-scrim {
+  opacity: 1;
+}
+
+.import-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(23, 25, 32, 0.985), rgba(8, 9, 13, 0.995));
+  box-shadow: 0 40px 130px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.96);
+  transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
+}
+
+.import-sheet.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.import-head h3 {
+  margin: 6px 0 0;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}
+
+.import-lead {
+  margin: 8px 0 16px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+
+.import-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px dashed rgba(214, 179, 106, 0.34);
+  border-radius: 14px;
+  background: rgba(214, 179, 106, 0.05);
+  text-align: left;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.import-drop:hover,
+.import-drop.dragging {
+  border-color: rgba(214, 179, 106, 0.72);
+  background: rgba(214, 179, 106, 0.12);
+}
+
+.drop-icon {
+  color: var(--gold-bright);
+  font-size: 18px;
+}
+
+.drop-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drop-copy b {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.drop-copy small {
+  color: var(--text-dim);
+  font-size: 9px;
+}
+
+#importText {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+#importText:focus {
+  outline: none;
+  border-color: rgba(214, 179, 106, 0.5);
+}
+
+.import-hint {
+  margin: 8px 0 16px;
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.import-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-actions .ghost-btn {
+  width: auto;
+  height: 42px;
+  margin: 0;
+  padding: 0 16px;
+}
+
+.import-actions .primary-btn {
+  flex: 1;
+  height: 42px;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
    Modals
    -------------------------------------------------------------------------- */
 
@@ -2891,4 +3102,42 @@ select:focus-visible {
   .review-shell { height: 96vh; border-radius: 18px; }
   .review-head { padding: 12px 14px; }
   .review-brand h2 { font-size: 18px; }
+}
+
+/* --------------------------------------------------------------------------
+   Import sheet — small screens
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+  .import-sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 88vh;
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    transform: translateY(28px);
+  }
+
+  .import-sheet.open {
+    transform: translateY(0);
+  }
+
+  .secondary-btn {
+    min-height: 58px;
+  }
+
+  .import-actions {
+    flex-wrap: wrap;
+  }
+
+  .import-actions .ghost-btn {
+    flex: 1 1 40%;
+  }
+
+  .import-actions .primary-btn {
+    flex: 1 1 100%;
+    margin-top: 4px;
+  }
 }
